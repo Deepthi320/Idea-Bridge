@@ -23,16 +23,24 @@ CREATE TABLE problems (
     description TEXT NOT NULL,
     domain VARCHAR(100),
     inferred_skills TEXT,
-    status ENUM('Open', 'In Progress', 'Solved', 'Patented') DEFAULT 'Open',
+    status ENUM('Open', 'In Progress', 'Pending Approval', 'Solved', 'Patented', 'Disputed') DEFAULT 'Open',
+    provider_approved BOOLEAN DEFAULT FALSE,
+    approval_note TEXT,
     solution_text TEXT,
+    submitted_by INT NULL,
     monetary_demand DECIMAL(10,2) DEFAULT 0.00,
-    FOREIGN KEY (provider_id) REFERENCES users(id) ON DELETE CASCADE
+    platform_fee_pct DECIMAL(5,2) DEFAULT 10.00,
+    escrow_status ENUM('Unfunded', 'Escrow Funded', 'Released', 'Disputed') DEFAULT 'Unfunded',
+    FOREIGN KEY (provider_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (submitted_by) REFERENCES users(id) ON DELETE SET NULL
 );
 
 CREATE TABLE problem_collaborators (
     id INT AUTO_INCREMENT PRIMARY KEY,
     problem_id INT,
     solver_id INT,
+    joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_collab (problem_id, solver_id),
     FOREIGN KEY (problem_id) REFERENCES problems(id) ON DELETE CASCADE,
     FOREIGN KEY (solver_id) REFERENCES users(id) ON DELETE CASCADE
 );

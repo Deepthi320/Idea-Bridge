@@ -18,27 +18,42 @@
         <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
                 <h3 class="fw-bold text-primary mb-1">Smart Matched Problems</h3>
-                <p class="text-muted small mb-0">Ranked dynamically by similarity to your listed skill set.</p>
+                <p class="text-muted small mb-0">Ranked dynamically by similarity to your skills. Completed challenges show a Provider Satisfied ✓ badge.</p>
             </div>
         </div>
 
         <div class="row g-4">
             {% for p in problems %}
             <div class="col-md-4">
-                <div class="card shadow-sm border-0 h-100">
+                <div class="card shadow-sm border-0 h-100 {% if p.provider_approved %}border-start border-success border-4{% endif %}">
                     <div class="card-body d-flex flex-column">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
                             <span class="badge bg-secondary">{{ p.domain }}</span>
-                            <span class="badge bg-success"><i class="bi bi-lightning-charge-fill me-1"></i>Match: {{ p.match_percentage }}%</span>
+                            {% if p.provider_approved %}
+                            <span class="badge bg-success"><i class="bi bi-patch-check-fill me-1"></i>Provider Satisfied ✓</span>
+                            {% else %}
+                            <span class="badge bg-primary"><i class="bi bi-lightning-charge-fill me-1"></i>Match: {{ p.match_percentage }}%</span>
+                            {% endif %}
                         </div>
                         <h5 class="card-title fw-bold mb-1">{{ p.title }}</h5>
-                        <h6 class="text-muted small mb-3">Posted by: {{ p.provider_name }}</h6>
+                        <h6 class="text-muted small mb-2">Posted by: {{ p.provider_name }}</h6>
                         <p class="card-text text-muted small flex-grow-1">{{ p.description[:120] }}...</p>
+                        {% if p.matched_skills %}
+                        <div class="small text-success mb-2">Matched: {{ p.matched_skills | join(', ') }}</div>
+                        {% endif %}
                         <div class="mb-3">
                             <span class="badge bg-info text-dark me-1">Status: {{ p.status }}</span>
-                            <span class="badge bg-warning text-dark">Collaborators: {{ p.active_workers }}</span>
+                            <span class="badge bg-warning text-dark me-1">Team: {{ p.active_workers }}</span>
+                            {% if p.deadline %}
+                            <span class="badge bg-light text-dark border me-1">Due: {{ p.deadline }}</span>
+                            {% endif %}
+                            {% if p.monetary_demand > 0 %}
+                            <span class="badge bg-dark">₹{{ p.monetary_demand }} ({{ p.escrow_status }})</span>
+                            {% endif %}
                         </div>
-                        <a href="/problem/{{ p.id }}" class="btn btn-primary btn-sm w-100 fw-bold">View Details & Work</a>
+                        <a href="/problem/{{ p.id }}" class="btn btn-primary btn-sm w-100 fw-bold mt-auto">
+                            {% if p.provider_approved %}View Completed Solution{% else %}View Details &amp; Work{% endif %}
+                        </a>
                     </div>
                 </div>
             </div>

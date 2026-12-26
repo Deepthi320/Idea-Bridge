@@ -28,16 +28,27 @@
         <div class="card shadow-sm border-0 p-4 mb-4">
             <h4 class="mb-3 text-primary fw-bold"><i class="bi bi-plus-circle me-2"></i>Post a New Problem Statement</h4>
             <form method="POST">
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Problem Title</label>
-                    <input type="text" name="title" class="form-control" placeholder="e.g. Low-bandwidth diagnostic triage system" required>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold">Problem Title</label>
+                        <input type="text" name="title" class="form-control" minlength="5" maxlength="200" placeholder="e.g. Low-bandwidth diagnostic triage system" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Reward / Bounty Pool (₹)</label>
+                        <input type="number" step="0.01" name="monetary_demand" class="form-control" value="0.00" min="0">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Target Deadline</label>
+                        <input type="date" name="deadline" class="form-control">
+                    </div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Detailed Description</label>
-                    <textarea name="description" rows="4" class="form-control" placeholder="Describe the background, current pain points, and target requirements..." required></textarea>
-                    <div class="form-text small">Our TF-IDF model will automatically extract key terms and categorize your domain.</div>
+                    <textarea name="description" rows="4" class="form-control" minlength="25" placeholder="Describe the background, current pain points, and target requirements..." required></textarea>
+                    <div class="form-text small">TF-IDF auto-categorizes domain; escrow labels represent proposed future payout protection.</div>
                 </div>
-                <button type="submit" class="btn btn-primary fw-bold px-4">Post & Categorize Problem</button>
+                <button type="submit" class="btn btn-primary fw-bold px-4">Post &amp; Categorize Problem</button>
             </form>
         </div>
 
@@ -45,19 +56,142 @@
         <div class="row g-3">
             {% for p in problems %}
             <div class="col-md-4">
-                <div class="card h-100 shadow-sm border-0">
+                <div class="card h-100 shadow-sm border-0 {% if p.provider_approved %}border-start border-success border-4{% endif %}">
                     <div class="card-body d-flex flex-column">
-                        <div class="mb-2">
+                        <div class="mb-2 d-flex flex-wrap gap-1">
                             <span class="badge bg-primary">{{ p.domain }}</span>
                             <span class="badge bg-info text-dark">{{ p.status }}</span>
+                            {% if p.moderation_status == 'Hidden' %}
+                            <span class="badge bg-danger">Hidden</span>
+                            {% endif %}
+                            {% if p.provider_approved %}
+                            <span class="badge bg-success"><i class="bi bi-patch-check-fill me-1"></i>Provider Satisfied ✓</span>
+                            {% endif %}
                         </div>
                         <h5 class="card-title fw-bold">{{ p.title }}</h5>
                         <p class="card-text text-muted small flex-grow-1">{{ p.description[:110] }}...</p>
-                        <a href="/problem/{{ p.id }}" class="btn btn-outline-primary btn-sm w-100 mt-2">Manage & Review Progress</a>
+                        <div class="small text-muted mb-2">
+                            <i class="bi bi-people me-1"></i>{{ p.collab_count }} Solvers &bull;
+                            <i class="bi bi-journal-check ms-1 me-1"></i>{{ p.updates_count }} Updates
+                            {% if p.deadline %}&bull; Due {{ p.deadline }}{% endif %}
+                        </div>
+                        <div class="small mb-3">
+                            <span class="badge bg-light text-dark border">Escrow: {{ p.escrow_status }} (₹{{ p.monetary_demand }})</span>
+                        </div>
+                        <a href="/problem/{{ p.id }}" class="btn btn-outline-primary btn-sm w-100 mt-auto">Manage, Track Solvers &amp; Approve</a>
                     </div>
                 </div>
             </div>
             {% endfor %}
+        </div>
+
+        {% if reports %}
+        <div class="card shadow-sm border-0 p-4 mt-5 border-start border-warning border-4">
+            <h4 class="mb-3 text-warning fw-bold"><i class="bi bi-flag-fill me-2"></i>Open Moderation Reports</h4>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Problem</th>
+                            <th>Reported By</th>
+                            <th>Reason</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in reports %}
+                        <tr>
+                            <td><a href="/problem/{{ r.problem_id }}" class="fw-semibold text-decoration-none">{{ r.problem_title }}</a></td>
+                            <td>{{ r.reporter_name }}</td>
+                            <td>{{ r.reason }}</td>
+                            <td class="d-flex gap-2">
+                                <form action="/moderate_report/{{ r.id }}" method="POST">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="decision" value="hide">
+                                    <button type="submit" class="btn btn-sm btn-danger">Hide</button>
+                                </form>
+                                <form action="/moderate_report/{{ r.id }}" method="POST">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="decision" value="dismiss">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Dismiss</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card shadow-sm border-0 p-4 mt-5">
+            <h4 class="mb-3 text-primary fw-bold">
+                <i class="bi bi-people-fill me-2"></i>All Solvers' Work Progress (Your Problems)
+            </h4>
+            {% if solver_work %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Solver</th>
+                            <th>Problem</th>
+                            <th>Mode</th>
+                            <th>Updates</th>
+                            <th>Avg Rating</th>
+                            <th>Work Completed</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in solver_work %}
+                        <tr>
+                            <td><strong>{{ row.solver_name }}</strong></td>
+                            <td>
+                                <a href="/problem/{{ row.problem_id }}" class="text-decoration-none fw-semibold">
+                                    {{ row.problem_title }}
+                                </a>
+                            </td>
+                            <td>
+                                {% if row.team_size > 1 %}
+                                    <span class="badge bg-info text-dark">Team ({{ row.team_size }})</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Solo</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ row.updates_count }}</td>
+                            <td>
+                                {% if row.avg_rating %}
+                                    <span class="badge bg-warning text-dark">{{ row.avg_rating }} / 5</span>
+                                {% else %}
+                                    <span class="text-muted small">Pending</span>
+                                {% endif %}
+                            </td>
+                            <td style="min-width: 170px;">
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="progress flex-grow-1" style="height: 8px;">
+                                        <div class="progress-bar {% if row.work_pct == 100 %}bg-success{% else %}bg-primary{% endif %}"
+                                             style="width: {{ row.work_pct }}%;"></div>
+                                    </div>
+                                    <span class="small fw-bold">{{ row.work_pct }}%</span>
+                                </div>
+                            </td>
+                            <td>
+                                {% if row.provider_approved and row.submitted_final %}
+                                    <span class="badge bg-success">Completed &amp; Approved ✓</span>
+                                {% elif row.submitted_final %}
+                                    <span class="badge bg-info text-dark">Submitted Final</span>
+                                {% else %}
+                                    <span class="badge bg-light text-dark border">In Progress</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">No solvers have worked on your problems yet.</p>
+            {% endif %}
         </div>
     </div>
 </body>
